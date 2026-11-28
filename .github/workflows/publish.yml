@@ -27,7 +27,7 @@ jobs:
       - name: Build file:../ sibling dependencies
         run: |
           build_siblings() {
-            for dep in $(node -e "const p=require('$1/package.json');const all={...p.dependencies,...p.devDependencies,...p.peerDependencies};for(const v of Object.values(all))if(String(v).startsWith('file:../'))console.log(String(v).slice(8))"); do
+            for dep in $(node -e "const p=require('$1/package.json');const all={...p.peerDependencies,...p.dependencies,...p.devDependencies};for(const v of Object.values(all))if(String(v).startsWith('file:../'))console.log(String(v).slice(8))"); do
               dir="$(cd "$1/.." && pwd)/$dep"
               [ -d "$dir" ] && continue
               git clone --depth 1 "https://github.com/${GITHUB_REPOSITORY_OWNER}/$dep.git" "$dir"
