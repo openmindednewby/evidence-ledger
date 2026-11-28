@@ -16,6 +16,26 @@ const text = (record: Record<string, unknown>, key: string): string => {
   return typeof value === 'string' ? value : '';
 };
 
+const SHA256_HEX = /^[0-9a-f]{64}$/;
+
+const assertLinks = (value: unknown): void => {
+  if (!Array.isArray(value) || !value.every((link) => typeof link === 'string')) {
+    throw new Error('evidence-ledger: invalid links');
+  }
+};
+
+const assertSha256 = (value: string): void => {
+  if (!SHA256_HEX.test(value)) {
+    throw new Error(`evidence-ledger: invalid sha256 "${value}"`);
+  }
+};
+
+const assertId = (value: string): void => {
+  if (value === '') {
+    throw new Error('evidence-ledger: invalid id ""');
+  }
+};
+
 export const freezeEntry = (entry: Entry): Entry => Object.freeze({ ...entry, links: Object.freeze([...entry.links]) });
 
 const validateEntry = (raw: unknown): Entry => {
@@ -25,6 +45,9 @@ const validateEntry = (raw: unknown): Entry => {
   assertSegment('itemId', text(raw, 'itemId'));
   assertSegment('name', text(raw, 'name'));
   assertVersion(raw.version);
+  assertId(text(raw, 'id'));
+  assertSha256(text(raw, 'sha256'));
+  assertLinks(raw.links);
   return freezeEntry(raw as unknown as Entry);
 };
 
