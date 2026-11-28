@@ -33,7 +33,7 @@ export interface LedgerOptions {
   newId?: () => string;
 }
 
-export type MismatchReason = 'hash-mismatch' | 'missing';
+export type MismatchReason = 'hash-mismatch' | 'missing' | 'entry-removed';
 
 export interface Mismatch {
   entryId: string;

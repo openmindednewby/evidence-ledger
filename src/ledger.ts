@@ -1,21 +1,9 @@
+import { assertVersion, freezeEntry, loadEntries } from './entries';
 import { assertSegment, blobPath, LEDGER_FILE } from './paths';
 import { sha256Hex } from './sha256';
 import type { AddMeta, Entry, FileInput, LedgerOptions, LedgerStorage, Mismatch, VerifyResult } from './types';
 
 const JSON_INDENT = 2;
-
-const freezeEntry = (entry: Entry): Entry => Object.freeze({ ...entry, links: Object.freeze([...entry.links]) });
-
-const parseEntries = (raw: Uint8Array | null): Entry[] => {
-  if (raw === null) {
-    return [];
-  }
-  const parsed: unknown = JSON.parse(new TextDecoder().decode(raw));
-  if (!Array.isArray(parsed)) {
-    throw new Error('evidence-ledger: ledger.json is not an array');
-  }
-  return (parsed as Entry[]).map(freezeEntry);
-};
 
 const serialise = (entries: readonly Entry[]): Uint8Array =>
   new TextEncoder().encode(JSON.stringify(entries, null, JSON_INDENT));
@@ -39,6 +27,7 @@ const buildEntry = async (list: readonly Entry[], file: FileInput, meta: AddMeta
   const itemId = meta.itemId ?? (options.newId ?? ((): string => globalThis.crypto.randomUUID()))();
   assertSegment('itemId', itemId);
   const version = meta.version ?? nextVersion(list, itemId);
+  assertVersion(version);
   if (versionsOf(list, itemId).some((e) => e.version === version)) {
     throw new Error(`evidence-ledger: version ${String(version)} of ${itemId} already exists`);
   }
@@ -65,15 +54,19 @@ export class Ledger {
   ) {}
 
   static async open(storage: LedgerStorage, options: LedgerOptions = {}): Promise<Ledger> {
-    const list = parseEntries(await storage.read(LEDGER_FILE));
-    return new Ledger(storage, list, options);
+    return new Ledger(storage, await loadEntries(storage), options);
   }
 
   add(file: FileInput, meta: AddMeta): Promise<Entry> {
     const run = this.queue.then(async () => {
-      const entry = await buildEntry(this.list, file, meta, this.options);
-      await this.storage.write(blobPath(entry.itemId, entry.version, entry.name), file.bytes);
-      const next = [...this.list, entry];
+      const current = await loadEntries(this.storage);
+      const entry = await buildEntry(current, file, meta, this.options);
+      const path = blobPath(entry.itemId, entry.version, entry.name);
+      if ((await this.storage.read(path)) !== null) {
+        throw new Error(`evidence-ledger: blob ${path} already exists`);
+      }
+      await this.storage.write(path, file.bytes);
+      const next = [...current, entry];
       await this.storage.write(LEDGER_FILE, serialise(next));
       this.list = next;
       return entry;
@@ -91,8 +84,12 @@ export class Ledger {
   }
 
   async verify(): Promise<VerifyResult> {
-    const mismatches: Mismatch[] = [];
-    for (const entry of this.list) {
+    const stored = await loadEntries(this.storage);
+    const storedIds = new Set(stored.map((e) => e.id));
+    const mismatches: Mismatch[] = this.list
+      .filter((e) => !storedIds.has(e.id))
+      .map((e) => ({ entryId: e.id, itemId: e.itemId, version: e.version, reason: 'entry-removed' }));
+    for (const entry of stored) {
       const reason = await checkEntry(this.storage, entry);
       if (reason !== null) {
         mismatches.push({ entryId: entry.id, itemId: entry.itemId, version: entry.version, reason });
