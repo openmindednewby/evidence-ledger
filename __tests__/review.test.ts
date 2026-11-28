@@ -73,7 +73,15 @@ describe('Ledger.open entry validation', () => {
     ['a non-string name', { ...goodEntry, name: 7 }],
     ['a non-object entry', 'text'],
     ['a null entry', null],
-  ])('with %s in ledger.json, rejects', async (_label, entry) => {
+    ['no links', { ...goodEntry, links: undefined }],
+    ['links that are not an array', { ...goodEntry, links: 'i2' }],
+    ['a link that is not a string', { ...goodEntry, links: [7] }],
+    ['no sha256', { ...goodEntry, sha256: undefined }],
+    ['an uppercase sha256', { ...goodEntry, sha256: EMPTY_SHA256.toUpperCase() }],
+    ['a short sha256', { ...goodEntry, sha256: 'abc' }],
+    ['no id', { ...goodEntry, id: undefined }],
+    ['an empty id', { ...goodEntry, id: '' }],
+  ])('with %s in ledger.json, rejects with the ledger error', async (_label, entry) => {
     const storage = memoryStorage();
     await storage.write('ledger.json', ledgerJson([entry]));
 
