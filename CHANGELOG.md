@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.1.3 (unreleased)
+## 0.1.3 - 2026-11-28
 
 - Entries loaded from ledger.json are also validated for id (non-empty), sha256 (64 lowercase hex) and links (array of strings); a bad value gives an `evidence-ledger: invalid ...` error instead of a TypeError.
 
