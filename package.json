@@ -1,6 +1,6 @@
 {
   "name": "@dloizides/evidence-ledger",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Append-only evidence ledger: sha256 per file, versioned blobs, tamper check. Storage ports for Node fs and the browser File System Access API.",
   "keywords": [
     "evidence",
